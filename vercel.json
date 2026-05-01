@@ -1,0 +1,8 @@
+{
+  "version": 2,
+  "name": "my-static-assets-manager",
+  "rewrites": [
+    { "source": "/(.*)", "destination": "/api/content-handler" }
+  ],
+  "trailingSlash": false
+}

@@ -1,0 +1,7 @@
+{
+  "name": "my-static-assets-manager",
+  "version": "1.1.0",
+  "description": "A simple tool for managing static assets on edge runtime",
+  "private": true,
+  "license": "MIT"
+}
