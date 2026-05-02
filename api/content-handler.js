@@ -20,43 +20,43 @@ const STRIP_HEADERS = new Set([
 
 export default async function handler(req) {
   if (!TARGET_BASE) {
-    return new Response("Configuration Error: TARGET_DOMAIN is missing", { status: 500 });
+    return new Response("Misconfigured: TARGET_DOMAIN is not set", { status: 500 });
   }
 
   try {
-    const url = new URL(req.url);
-    const targetUrl = TARGET_BASE + url.pathname + url.search;
+    const pathStart = req.url.indexOf("/", 8);
+    const targetUrl =
+      pathStart === -1 ? TARGET_BASE + "/" : TARGET_BASE + req.url.slice(pathStart);
 
-    const newHeaders = new Headers();
-    let clientIp = req.headers.get("x-real-ip") || req.headers.get("x-forwarded-for");
-
-    for (const [key, value] of req.headers) {
-      const lowerKey = key.toLowerCase();
-      
-      if (lowerKey === "x-signature") {
-        newHeaders.set(key, value);
+    const out = new Headers();
+    let clientIp = null;
+    for (const [k, v] of req.headers) {
+      if (STRIP_HEADERS.has(k)) continue;
+      if (k.startsWith("x-vercel-")) continue;
+      if (k === "x-real-ip") {
+        clientIp = v;
         continue;
       }
-
-      if (STRIP_HEADERS.has(lowerKey) || lowerKey.startsWith("x-vercel-")) {
+      if (k === "x-forwarded-for") {
+        if (!clientIp) clientIp = v;
         continue;
       }
-      
-      newHeaders.set(key, value);
+      out.set(k, v);
     }
+    if (clientIp) out.set("x-forwarded-for", clientIp);
 
-    if (clientIp) {
-      newHeaders.set("x-forwarded-for", clientIp.split(',')[0].trim());
-    }
- 
+    const method = req.method;
+    const hasBody = method !== "GET" && method !== "HEAD";
+
     return await fetch(targetUrl, {
-      method: req.method,
-      headers: newHeaders,
-      body: req.method !== "GET" && req.method !== "HEAD" ? req.body : undefined,
+      method,
+      headers: out,
+      body: hasBody ? req.body : undefined,
       duplex: "half",
       redirect: "manual",
     });
   } catch (err) {
-    return new Response("Relay Error", { status: 502 });
+    console.error("relay error:", err);
+    return new Response("Bad Gateway: Tunnel Failed", { status: 502 });
   }
 }
